@@ -19,6 +19,7 @@ public class VoidClient implements ClientModInitializer {
     public static boolean[] pixels = new boolean[225];
     public static boolean crosshair = true, fps = true, halo, wings, horns, cloud;
     public static boolean keys = true, coords = true, cps = true, car;
+    public static boolean armor = true, ping = true, effects = true, sprint;
     private static final java.util.ArrayDeque<Long> clicks = new java.util.ArrayDeque<>();
     private static boolean down;
     public static int color = 0, size = 1;
@@ -33,6 +34,9 @@ public class VoidClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (open.wasPressed()) mc.setScreen(new VoidScreen());
             cosmetics(mc);
+            if (sprint && mc.player != null && mc.currentScreen == null) mc.options.sprintKey.setPressed(true);
+            if (mc.currentScreen != null && mc.currentScreen.getClass() == net.minecraft.client.gui.screen.TitleScreen.class)
+                mc.setScreen(new VoidTitle());
         });
         HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, original -> (ctx, tick) -> {
             if (!crosshair) { original.render(ctx, tick); return; }
@@ -47,6 +51,7 @@ public class VoidClient implements ClientModInitializer {
             MinecraftClient mc = MinecraftClient.getInstance();
             if (fps) ctx.drawTextWithShadow(mc.textRenderer, "Void | " + mc.getCurrentFps() + " FPS", 4, 4, COLORS[color]);
         });
+        HudElementRegistry.addLast(Identifier.of("void", "pvp"), (ctx, tick) -> pvpHud(ctx, MinecraftClient.getInstance()));
         HudElementRegistry.addLast(Identifier.of("void", "extra"), (ctx, tick) -> {
             MinecraftClient mc = MinecraftClient.getInstance();
             if (mc.player == null) return;
@@ -66,6 +71,35 @@ public class VoidClient implements ClientModInitializer {
                 key(ctx, "D", o.rightKey.isPressed(), 48, 64);
             }
         });
+    }
+
+    private static void pvpHud(net.minecraft.client.gui.DrawContext ctx, MinecraftClient mc) {
+        if (mc.player == null) return;
+        int w = ctx.getScaledWindowWidth(), h = ctx.getScaledWindowHeight();
+        if (armor) {
+            var slots = new net.minecraft.entity.EquipmentSlot[]{net.minecraft.entity.EquipmentSlot.HEAD,
+                net.minecraft.entity.EquipmentSlot.CHEST, net.minecraft.entity.EquipmentSlot.LEGS,
+                net.minecraft.entity.EquipmentSlot.FEET, net.minecraft.entity.EquipmentSlot.MAINHAND};
+            for (int i = 0; i < slots.length; i++) {
+                var stack = mc.player.getEquippedStack(slots[i]);
+                if (stack.isEmpty()) continue;
+                ctx.drawItem(stack, w - 22, h / 2 - 45 + i * 18);
+                ctx.drawStackOverlay(mc.textRenderer, stack, w - 22, h / 2 - 45 + i * 18);
+            }
+        }
+        if (ping && mc.getNetworkHandler() != null) {
+            var entry = mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
+            if (entry != null) ctx.drawTextWithShadow(mc.textRenderer, "Ping " + entry.getLatency() + " ms", 4, 90, COLORS[color]);
+        }
+        if (effects) {
+            int y = 102;
+            for (var e : mc.player.getStatusEffects()) {
+                String t = e.getEffectType().value().getName().getString() + " " + (e.getAmplifier() + 1)
+                    + (e.isInfinite() ? "" : " (" + e.getDuration() / 20 + "s)");
+                ctx.drawTextWithShadow(mc.textRenderer, t, 4, y, 0xFFFFFFFF);
+                y += 11;
+            }
+        }
     }
 
     private static void key(net.minecraft.client.gui.DrawContext ctx, String t, boolean on, int x, int y) {
@@ -118,7 +152,7 @@ public class VoidClient implements ClientModInitializer {
 
     public static void save() {
         StringBuilder b = new StringBuilder();
-        for (boolean v : new boolean[]{crosshair, fps, halo, wings, horns, cloud, keys, coords, cps, car}) b.append(v ? '1' : '0');
+        for (boolean v : new boolean[]{crosshair, fps, halo, wings, horns, cloud, keys, coords, cps, car, armor, ping, effects, sprint}) b.append(v ? '1' : '0');
         b.append('\n').append(color).append('\n').append(size).append('\n');
         for (boolean v : pixels) b.append(v ? '1' : '0');
         try { Files.writeString(file(), b); } catch (Exception e) { e.printStackTrace(); }
@@ -132,6 +166,7 @@ public class VoidClient implements ClientModInitializer {
             wings = f.charAt(3) == '1'; horns = f.charAt(4) == '1'; cloud = f.charAt(5) == '1';
             if (f.length() > 8) { keys = f.charAt(6) == '1'; coords = f.charAt(7) == '1'; cps = f.charAt(8) == '1'; }
             if (f.length() > 9) car = f.charAt(9) == '1';
+            if (f.length() > 13) { armor = f.charAt(10) == '1'; ping = f.charAt(11) == '1'; effects = f.charAt(12) == '1'; sprint = f.charAt(13) == '1'; }
             color = Integer.parseInt(l.get(1)); size = Integer.parseInt(l.get(2));
             for (int i = 0; i < 225; i++) pixels[i] = l.get(3).charAt(i) == '1';
         } catch (Exception ignored) { }

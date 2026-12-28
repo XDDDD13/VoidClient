@@ -49,6 +49,13 @@ public class VoidScreen extends Screen {
             toggle("CPS", 1, VoidClient.cps, () -> VoidClient.cps ^= true);
             toggle("Keystrokes", 2, VoidClient.keys, () -> VoidClient.keys ^= true);
             toggle("Coordenadas", 3, VoidClient.coords, () -> VoidClient.coords ^= true);
+            toggle("Armadura", 4, VoidClient.armor, () -> VoidClient.armor ^= true);
+            toggle("Ping", 5, VoidClient.ping, () -> VoidClient.ping ^= true);
+            toggle("Efectos", 6, VoidClient.effects, () -> VoidClient.effects ^= true);
+            toggle("Auto sprint", 7, VoidClient.sprint, () -> {
+                VoidClient.sprint ^= true;
+                if (!VoidClient.sprint) client.options.sprintKey.setPressed(false);
+            });
         } else {
             text("Color del tema", 126, 40, 0xFFFFFFFF);
             for (int i = 0; i < VoidClient.COLORS.length; i++) {
