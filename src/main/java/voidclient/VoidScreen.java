@@ -17,6 +17,7 @@ public class VoidScreen extends Screen {
     private int mx, my;
 
     public VoidScreen() { super(Text.literal("Void")); }
+    private final long opened = System.currentTimeMillis();
     private int left() { return (width - W) / 2; }
     private int top() { return (height - H) / 2; }
     private int accent() { return VoidClient.COLORS[VoidClient.color]; }
@@ -24,6 +25,9 @@ public class VoidScreen extends Screen {
     @Override public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         ctx = context; mx = mouseX - left(); my = mouseY - top();
         hits.clear();
+        float p = Math.min(1f, (System.currentTimeMillis() - opened) / 250f);
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().translate(0, (1 - p) * (1 - p) * 60);
         box(0, 0, W, H, 0xE60D2F5E);
         box(0, 0, 110, H, 0xF0081F45);
         box(0, 0, W, 2, accent());
@@ -48,6 +52,8 @@ public class VoidScreen extends Screen {
             toggle("FPS", 0, VoidClient.fps, () -> VoidClient.fps ^= true);
             toggle("CPS", 1, VoidClient.cps, () -> VoidClient.cps ^= true);
             toggle("Keystrokes", 2, VoidClient.keys, () -> VoidClient.keys ^= true);
+            card(126, 190, 126, 24, false, () -> client.setScreen(new VoidEditor()));
+            text("Editar HUD", 134, 198, 0xFFFFFFFF);
             toggle("Coordenadas", 3, VoidClient.coords, () -> VoidClient.coords ^= true);
             toggle("Armadura", 4, VoidClient.armor, () -> VoidClient.armor ^= true);
             toggle("Ping", 5, VoidClient.ping, () -> VoidClient.ping ^= true);
@@ -65,6 +71,7 @@ public class VoidScreen extends Screen {
                 hits.add(new Hit(x, 56, 22, 22, () -> VoidClient.color = n));
             }
         }
+        ctx.getMatrices().popMatrix();
     }
 
     private void crosshairs() {

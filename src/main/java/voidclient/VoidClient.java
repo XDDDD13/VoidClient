@@ -28,6 +28,7 @@ public class VoidClient implements ClientModInitializer {
     @Override public void onInitializeClient() {
         star();
         load();
+        Hud.load();
         KeyBinding open = KeyBindingHelper.registerKeyBinding(new KeyBinding("Void Menu",
             InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT,
             KeyBinding.Category.create(Identifier.of("void", "main"))));
@@ -49,7 +50,7 @@ public class VoidClient implements ClientModInitializer {
         });
         HudElementRegistry.addLast(Identifier.of("void", "fps"), (ctx, tick) -> {
             MinecraftClient mc = MinecraftClient.getInstance();
-            if (fps) ctx.drawTextWithShadow(mc.textRenderer, "Void | " + mc.getCurrentFps() + " FPS", 4, 4, COLORS[color]);
+            if (fps) Hud.at(ctx, 0, () -> ctx.drawTextWithShadow(mc.textRenderer, "Void | " + mc.getCurrentFps() + " FPS", 4, 4, COLORS[color]));
         });
         HudElementRegistry.addLast(Identifier.of("void", "pvp"), (ctx, tick) -> pvpHud(ctx, MinecraftClient.getInstance()));
         HudElementRegistry.addLast(Identifier.of("void", "extra"), (ctx, tick) -> {
@@ -60,23 +61,23 @@ public class VoidClient implements ClientModInitializer {
             if (attack && !down) clicks.add(now);
             down = attack;
             while (!clicks.isEmpty() && now - clicks.peek() > 1000) clicks.poll();
-            if (coords) ctx.drawTextWithShadow(mc.textRenderer, String.format("XYZ %.0f %.0f %.0f",
-                mc.player.getX(), mc.player.getY(), mc.player.getZ()), 4, 16, COLORS[color]);
-            if (cps) ctx.drawTextWithShadow(mc.textRenderer, "CPS " + clicks.size(), 4, 28, COLORS[color]);
-            if (keys) {
+            if (coords) Hud.at(ctx, 1, () -> ctx.drawTextWithShadow(mc.textRenderer, String.format("XYZ %.0f %.0f %.0f",
+                mc.player.getX(), mc.player.getY(), mc.player.getZ()), 4, 16, COLORS[color]));
+            if (cps) Hud.at(ctx, 2, () -> ctx.drawTextWithShadow(mc.textRenderer, "CPS " + clicks.size(), 4, 28, COLORS[color]));
+            if (keys) Hud.at(ctx, 3, () -> {
                 var o = mc.options;
                 key(ctx, "W", o.forwardKey.isPressed(), 26, 42);
                 key(ctx, "A", o.leftKey.isPressed(), 4, 64);
                 key(ctx, "S", o.backKey.isPressed(), 26, 64);
                 key(ctx, "D", o.rightKey.isPressed(), 48, 64);
-            }
+            });
         });
     }
 
     private static void pvpHud(net.minecraft.client.gui.DrawContext ctx, MinecraftClient mc) {
         if (mc.player == null) return;
         int w = ctx.getScaledWindowWidth(), h = ctx.getScaledWindowHeight();
-        if (armor) {
+        if (armor) Hud.at(ctx, 6, () -> {
             var slots = new net.minecraft.entity.EquipmentSlot[]{net.minecraft.entity.EquipmentSlot.HEAD,
                 net.minecraft.entity.EquipmentSlot.CHEST, net.minecraft.entity.EquipmentSlot.LEGS,
                 net.minecraft.entity.EquipmentSlot.FEET, net.minecraft.entity.EquipmentSlot.MAINHAND};
@@ -86,12 +87,12 @@ public class VoidClient implements ClientModInitializer {
                 ctx.drawItem(stack, w - 22, h / 2 - 45 + i * 18);
                 ctx.drawStackOverlay(mc.textRenderer, stack, w - 22, h / 2 - 45 + i * 18);
             }
-        }
+        });
         if (ping && mc.getNetworkHandler() != null) {
             var entry = mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
-            if (entry != null) ctx.drawTextWithShadow(mc.textRenderer, "Ping " + entry.getLatency() + " ms", 4, 90, COLORS[color]);
+            if (entry != null) Hud.at(ctx, 4, () -> ctx.drawTextWithShadow(mc.textRenderer, "Ping " + entry.getLatency() + " ms", 4, 90, COLORS[color]));
         }
-        if (effects) {
+        if (effects) Hud.at(ctx, 5, () -> {
             int y = 102;
             for (var e : mc.player.getStatusEffects()) {
                 String t = e.getEffectType().value().getName().getString() + " " + (e.getAmplifier() + 1)
@@ -99,7 +100,7 @@ public class VoidClient implements ClientModInitializer {
                 ctx.drawTextWithShadow(mc.textRenderer, t, 4, y, 0xFFFFFFFF);
                 y += 11;
             }
-        }
+        });
     }
 
     private static void key(net.minecraft.client.gui.DrawContext ctx, String t, boolean on, int x, int y) {
