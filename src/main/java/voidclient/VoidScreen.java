@@ -3,66 +3,107 @@ package voidclient;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 public class VoidScreen extends Screen {
+    private static final int W = 400, H = 230;
     private static int tab = 0;
+    private record Hit(int x, int y, int w, int h, Runnable action) {}
+    private final List<Hit> hits = new ArrayList<>();
+    private DrawContext ctx;
+    private int mx, my;
+
     public VoidScreen() { super(Text.literal("Void")); }
-    private int left() { return width / 2 - 150; }
-    private int top() { return height / 2 - 100; }
+    private int left() { return (width - W) / 2; }
+    private int top() { return (height - H) / 2; }
+    private int accent() { return VoidClient.COLORS[VoidClient.color]; }
 
-    @Override protected void init() {
-        String[] tabs = {"Miras", "Cosméticos", "HUD y color"};
-        for (int i = 0; i < tabs.length; i++) { int n = i; button(tabs[i], 8, 30 + i * 24, 80, () -> tab = n); }
-        if (tab == 0) {
-            button("Estrella", 200, 30, 90, VoidClient::star);
-            button("Cruz", 200, 54, 90, () -> { for (int i = 0; i < 225; i++)
-                VoidClient.pixels[i] = (i % 15 == 7 && Math.abs(i / 15 - 7) < 5) || (i / 15 == 7 && Math.abs(i % 15 - 7) < 5); });
-            button("Punto", 200, 78, 90, () -> { Arrays.fill(VoidClient.pixels, false); VoidClient.pixels[112] = true; });
-            button("Borrar", 200, 102, 90, () -> Arrays.fill(VoidClient.pixels, false));
-            button("Tamaño: " + VoidClient.size, 200, 126, 90, () -> VoidClient.size = VoidClient.size % 3 + 1);
-            button(on("Activa", VoidClient.crosshair), 200, 150, 90, () -> VoidClient.crosshair ^= true);
-        } else if (tab == 1) {
-            button(on("Halo", VoidClient.halo), 110, 30, 150, () -> VoidClient.halo ^= true);
-            button(on("Alas", VoidClient.wings), 110, 54, 150, () -> VoidClient.wings ^= true);
-            button(on("Cuernos", VoidClient.horns), 110, 78, 150, () -> VoidClient.horns ^= true);
-            button(on("Nube", VoidClient.cloud), 110, 102, 150, () -> VoidClient.cloud ^= true);
-            button(on("Carro", VoidClient.car), 110, 126, 150, () -> VoidClient.car ^= true);
+    @Override public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        ctx = context; mx = mouseX - left(); my = mouseY - top();
+        hits.clear();
+        box(0, 0, W, H, 0xE60D2F5E);
+        box(0, 0, 110, H, 0xF0081F45);
+        box(0, 0, W, 2, accent());
+        text("VOID CLIENT", 14, 14, accent());
+        String[] tabs = {"Miras", "Cosméticos", "HUD", "Ajustes"};
+        for (int i = 0; i < tabs.length; i++) {
+            int n = i, y = 38 + i * 26;
+            card(8, y, 94, 22, tab == i, () -> tab = n);
+            text(tabs[i], 18, y + 7, tab == i ? 0xFF06152E : 0xFFFFFFFF);
+        }
+        text("Esc para cerrar", 12, H - 16, 0xFF7F9BC4);
+        text(tabs[tab], 126, 14, 0xFFFFFFFF);
+        box(126, 28, W - 142, 1, 0x60FFFFFF);
+        if (tab == 0) crosshairs();
+        else if (tab == 1) {
+            toggle("Halo", 0, VoidClient.halo, () -> VoidClient.halo ^= true);
+            toggle("Alas", 1, VoidClient.wings, () -> VoidClient.wings ^= true);
+            toggle("Cuernos", 2, VoidClient.horns, () -> VoidClient.horns ^= true);
+            toggle("Nube", 3, VoidClient.cloud, () -> VoidClient.cloud ^= true);
+            toggle("Carro", 4, VoidClient.car, () -> VoidClient.car ^= true);
+        } else if (tab == 2) {
+            toggle("FPS", 0, VoidClient.fps, () -> VoidClient.fps ^= true);
+            toggle("CPS", 1, VoidClient.cps, () -> VoidClient.cps ^= true);
+            toggle("Keystrokes", 2, VoidClient.keys, () -> VoidClient.keys ^= true);
+            toggle("Coordenadas", 3, VoidClient.coords, () -> VoidClient.coords ^= true);
         } else {
-            button(on("FPS", VoidClient.fps), 110, 30, 150, () -> VoidClient.fps ^= true);
-            button(on("Keystrokes", VoidClient.keys), 110, 78, 150, () -> VoidClient.keys ^= true);
-            button(on("Coordenadas", VoidClient.coords), 110, 102, 150, () -> VoidClient.coords ^= true);
-            button(on("CPS", VoidClient.cps), 110, 126, 150, () -> VoidClient.cps ^= true);
-            button("Cambiar color", 110, 150, 150, () -> VoidClient.color = (VoidClient.color + 1) % VoidClient.COLORS.length);
+            text("Color del tema", 126, 40, 0xFFFFFFFF);
+            for (int i = 0; i < VoidClient.COLORS.length; i++) {
+                int n = i, x = 126 + i * 30;
+                if (VoidClient.color == i) box(x - 2, 54, 26, 26, 0xFFFFFFFF);
+                box(x, 56, 22, 22, VoidClient.COLORS[i]);
+                hits.add(new Hit(x, 56, 22, 22, () -> VoidClient.color = n));
+            }
         }
     }
 
-    private String on(String s, boolean v) { return s + (v ? ": SÍ" : ": NO"); }
-
-    private void button(String label, int x, int y, int w, Runnable action) {
-        addDrawableChild(ButtonWidget.builder(Text.literal(label), b -> {
-            action.run(); VoidClient.save(); clearAndInit();
-        }).dimensions(left() + x, top() + y, w, 20).build());
+    private void crosshairs() {
+        for (int i = 0; i < 225; i++)
+            box(126 + i % 15 * 10, 40 + i / 15 * 10, 9, 9, VoidClient.pixels[i] ? 0xFFFFFFFF : 0xFF16264A);
+        action("Estrella", 0, VoidClient::star);
+        action("Cruz", 1, () -> { for (int i = 0; i < 225; i++)
+            VoidClient.pixels[i] = (i % 15 == 7 && Math.abs(i / 15 - 7) < 5) || (i / 15 == 7 && Math.abs(i % 15 - 7) < 5); });
+        action("Punto", 2, () -> { Arrays.fill(VoidClient.pixels, false); VoidClient.pixels[112] = true; });
+        action("Borrar", 3, () -> Arrays.fill(VoidClient.pixels, false));
+        action("Tamaño: " + VoidClient.size, 4, () -> VoidClient.size = VoidClient.size % 3 + 1);
+        action(VoidClient.crosshair ? "Activada" : "Desactivada", 5, () -> VoidClient.crosshair ^= true);
     }
 
-    @Override public void render(DrawContext ctx, int mx, int my, float delta) {
-        ctx.fill(left(), top(), left() + 300, top() + 200, 0xC81565C0);
-        ctx.fill(left() + 4, top() + 26, left() + 92, top() + 196, 0xB00A3A78);
-        ctx.fill(left(), top(), left() + 300, top() + 3, VoidClient.COLORS[VoidClient.color]);
-        ctx.drawTextWithShadow(textRenderer, "VOID CLIENT", left() + 8, top() + 12, VoidClient.COLORS[VoidClient.color]);
-        if (tab == 0) for (int i = 0; i < 225; i++) {
-            int x = left() + 100 + i % 15 * 6, y = top() + 30 + i / 15 * 6;
-            ctx.fill(x, y, x + 5, y + 5, VoidClient.pixels[i] ? 0xFFFFFFFF : 0xFF222838);
-        }
-        super.render(ctx, mx, my, delta);
+    private void box(int x, int y, int w, int h, int c) { ctx.fill(left() + x, top() + y, left() + x + w, top() + y + h, c); }
+    private void text(String s, int x, int y, int c) { ctx.drawTextWithShadow(textRenderer, s, left() + x, top() + y, c); }
+
+    private void card(int x, int y, int w, int h, boolean selected, Runnable action) {
+        boolean hover = mx >= x && my >= y && mx < x + w && my < y + h;
+        box(x, y, w, h, selected ? accent() : hover ? 0xFF2D63AE : 0xFF17457F);
+        hits.add(new Hit(x, y, w, h, action));
+    }
+
+    private void action(String label, int row, Runnable action) {
+        int y = 40 + row * 25;
+        card(290, y, 96, 21, false, action);
+        text(label, 298, y + 7, 0xFFFFFFFF);
+    }
+
+    private void toggle(String label, int i, boolean on, Runnable action) {
+        int x = 126 + i % 2 * 132, y = 40 + i / 2 * 36;
+        card(x, y, 126, 30, false, action);
+        text(label, x + 8, y + 11, 0xFFFFFFFF);
+        box(x + 96, y + 10, 22, 10, on ? accent() : 0xFF0A1C3A);
+        box(x + (on ? 109 : 97), y + 11, 8, 8, 0xFFFFFFFF);
     }
 
     @Override public boolean mouseClicked(Click click, boolean doubled) {
-        double x = click.x() - left() - 100, y = click.y() - top() - 30;
-        if (tab == 0 && x >= 0 && y >= 0 && x < 90 && y < 90) {
-            VoidClient.pixels[(int) y / 6 * 15 + (int) x / 6] ^= true;
+        double x = click.x() - left(), y = click.y() - top();
+        if (tab == 0 && x >= 126 && y >= 40 && x < 276 && y < 190) {
+            VoidClient.pixels[(int) (y - 40) / 10 * 15 + (int) (x - 126) / 10] ^= true;
+            VoidClient.save();
+            return true;
+        }
+        for (Hit h : hits) if (x >= h.x && y >= h.y && x < h.x + h.w && y < h.y + h.h) {
+            h.action.run();
             VoidClient.save();
             return true;
         }
